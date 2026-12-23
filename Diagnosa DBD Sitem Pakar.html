@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Pakar Diagnosa DBD — Metode Certainty Factor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            clinical: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            },
+            dengue: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & print optimization */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      #sidebar, #top-header, #diagnostic-controls, #dataset-switcher, .no-print { display: none !important; }
+      #main-wrapper { margin-left: 0 !important; padding: 0 !important; }
+      .print-only { display: block !important; }
+      .card-shadow { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      table { font-size: 11px !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-clinical-600 selection:text-white transition-colors duration-200">
+
+  <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+  
+  <aside id="sidebar" class="fixed top-0 left-0 z-40 h-screen w-72 -translate-x-full lg:translate-x-0 transition-transform duration-300 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+    <div>
+      <!-- Brand Header -->
+      <div class="h-16 px-6 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-dengue-600 to-rose-700 flex items-center justify-center text-white shadow-md shadow-dengue-600/20">
+            <!-- Medical Drop / Shield Icon -->
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+          </div>
+          <div>
+            <span class="font-extrabold text-base tracking-tight text-slate-900 dark:text-white block leading-none">SiPakar DBD</span>
+            <span class="text-[11px] font-medium text-clinical-600 dark:text-clinical-500">Certainty Factor Engine</span>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Menu Navigation -->
+      <div class="p-4 space-y-1">
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Menu Utama</p>
+        
+        <button onclick="navigate('beranda')" data-nav="beranda" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span>Beranda & Alur Sistem</span>
+        </button>
+
+        <button onclick="navigate('diagnosa')" data-nav="diagnosa" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          <span>Diagnosa Pasien</span>
+          <span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-dengue-100 text-dengue-700 dark:bg-dengue-500/20 dark:text-dengue-500">CF</span>
+        </button>
+
+        <button onclick="navigate('pengetahuan')" data-nav="pengetahuan" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+          <span>Basis Pengetahuan</span>
+        </button>
+
+        <button onclick="navigate('keterangan')" data-nav="keterangan" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span>Tingkat Keparahan</span>
+        </button>
+
+        <button onclick="navigate('edukasi')" data-nav="edukasi" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>Edukasi & Referensi</span>
+        </button>
+
+        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Panel Pakar</p>
+          <button onclick="navigate('admin')" data-nav="admin" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Mode Admin / Pakar</span>
+            <span id="admin-badge" class="ml-auto w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Info Card -->
+    <div class="p-4 border-t border-slate-200 dark:border-slate-800">
+      <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 text-xs space-y-1">
+        <div class="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200">
+          <span>Projek Akhir Sistem Pakar</span>
+          <span class="text-clinical-600 dark:text-clinical-500">v2.0</span>
+        </div>
+        <p class="text-slate-500 dark:text-slate-400 leading-relaxed">Integrasi Certainty Factor & Forward Chaining untuk Deteksi Dini DBD.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div id="main-wrapper" class="lg:ml-72 min-h-screen flex flex-col">
+    
+    <!-- Top Header -->
+    <header id="top-header" class="sticky top-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div>
+          <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">Beranda & Alur Sistem</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Sistem Pakar Diagnosa Penyakit Demam Berdarah Dengue (DBD)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Active Dataset Indicator Pill -->
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-clinical-50 dark:bg-clinical-900/40 border border-clinical-500/30 text-xs font-medium text-clinical-800 dark:text-clinical-100">
+          <span class="w-2 h-2 rounded-full bg-clinical-500 animate-pulse"></span>
+          <span id="header-dataset-label">Dataset: Jurnal Evans Fuad dkk. (17 Gejala)</span>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Ubah Tema Terang/Gelap" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
+
+      <!-- ============================================================== -->
+      <!-- SECTION 1: BERANDA                                             -->
+      <!-- ============================================================== -->
+      <section id="view-beranda" class="view-section space-y-6">
+        <!-- Hero Banner -->
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-clinical-900 to-slate-900 text-white p-6 sm:p-10 shadow-lg">
+          <div class="relative z-10 max-w-2xl space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-clinical-100">
+              <span>Metode Inferensi: Forward Chaining & Certainty Factor</span>
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+              Deteksi Dini Penyakit Demam Berdarah Dengue (DBD)
+            </h2>
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              Sistem pakar berbasis web untuk menganalisis tingkat keyakinan infeksi virus Dengue berdasarkan gejala klinis pasien dan bobot kepakaran (MB & MD) yang divalidasi melalui referensi jurnal ilmiah terpublikasi.
+            </p>
+            <div class="pt-2 flex flex-wrap gap-3">
+              <button onclick="navigate('diagnosa')" class="px-5 py-3 rounded-xl bg-dengue-600 hover:bg-dengue-500 text-white font-semibold text-sm shadow-lg shadow-dengue-600/30 transition-all flex items-center gap-2">
+                <span>Mulai Konsultasi Diagnosa</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+              </button>
+              <button onclick="navigate('pengetahuan')" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/15 transition-all">
+                Lihat Basis Pengetahuan
+              </button>
+            </div>
+          </div>
+          <!-- Decorative SVG Pulse -->
+          <div class="hidden lg:block absolute right-8 bottom-6 opacity-20">
+            <svg class="w-56 h-56 text-clinical-500" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              <circle cx="12" cy="12" r="10" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Stat Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Basis Pengetahuan Aktif</p>
+            <p id="stat-symptom-count" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">17 Gejala</p>
+            <p id="stat-dataset-name" class="text-xs text-clinical-600 dark:text-clinical-500 mt-1 font-medium">Jurnal Evans Fuad dkk.</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Skala Keyakinan User</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">6 Tingkat</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Bobot 0.0 hingga 1.0</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Klasifikasi Keparahan</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">3 Kategori</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ringan, Sedang, Berat</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Transparansi Hitungan</p>
+            <p class="text-2xl font-extrabold text-dengue-600 dark:text-dengue-500 mt-1">Real-Time</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Iterasi CF Combine Step-by-Step</p>
+          </div>
+        </div>
+
+        <!-- Alur Kerja Sistem Pakar (Flowchart / Pipeline) -->
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">Arsitektur & Alur Penalaran Sistem Pakar</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Bagaimana sistem mengolah fakta gejala menjadi persentase kepastian DBD</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-clinical-600 text-white text-xs font-bold">1</span>
+              <h4 class="font-bold text-sm text-slate-900 dark:text-white">Input Gejala & CF User</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Pasien memilih tingkat keyakinan terhadap gejala yang dirasakan (0.0 sampai 1.0).</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-clinical-600 text-white text-xs font-bold">2</span>
+              <h4 class="font-bold text-sm text-slate-900 dark:text-white">Pencocokan Basis Aturan</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Mesin inferensi mencocokkan fakta user dengan bobot kepakaran <code>CF_pakar = MB - MD</code>.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-clinical-600 text-white text-xs font-bold">3</span>
+              <h4 class="font-bold text-sm text-slate-900 dark:text-white">Perhitungan CF Sekuensial</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Menghitung <code>CF(H,E) = CF_pakar × CF_user</code> lalu menggabungkan setiap aturan dengan rumus <code>CF_combine</code>.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-dengue-600 text-white text-xs font-bold">4</span>
+              <h4 class="font-bold text-sm text-slate-900 dark:text-white">Hasil & Solusi Medis</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Mengonversi CF akhir ke persentase (%), menentukan tingkat keparahan, dan menampilkan solusi penanganan.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SECTION 2: DIAGNOSA PASIEN & TRANSPARANSI HITUNGAN CF          -->
+      <!-- ============================================================== -->
+      <section id="view-diagnosa" class="view-section hidden space-y-6">
+        
+        <!-- Print Header (Hanya muncul saat dicetak) -->
+        <div class="hidden print-only border-b-2 border-slate-800 pb-4 mb-4">
+          <h1 class="text-xl font-bold">LAPORAN HASIL DIAGNOSA SISTEM PAKAR DBD</h1>
+          <p class="text-xs text-slate-600">Metode Certainty Factor — Dicetak pada <span id="print-date"></span></p>
+        </div>
+
+        <!-- Dataset Switcher & Demo Controls -->
+        <div id="dataset-switcher" class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-clinical-600 dark:text-clinical-500">Pilih Basis Pengetahuan Jurnal</span>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bandingkan hasil dan pembobotan dari kedua referensi jurnal secara langsung saat presentasi.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchDataset('evans')" id="btn-ds-evans" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all">
+              1. Jurnal Evans Fuad dkk. (17 Gejala)
+            </button>
+            <button onclick="switchDataset('resnawita')" id="btn-ds-resnawita" class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all">
+              2. Jurnal Resnawita & Hendrik (16 Gejala)
+            </button>
+          </div>
+        </div>
+
+        <!-- Identitas Pasien Form -->
+        <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-clinical-100 dark:bg-clinical-900 text-clinical-700 dark:text-clinical-300 text-xs font-bold flex items-center justify-center">A</span>
+            <span>Data Identitas Pasien</span>
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="patient-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nama Lengkap Pasien</label>
+              <input type="text" id="patient-name" value="Budi Santoso" placeholder="Masukkan nama pasien" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label for="patient-age" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Usia (Tahun)</label>
+              <input type="number" id="patient-age" value="24" min="1" max="120" placeholder="Contoh: 24" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label for="patient-gender" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Jenis Kelamin</label>
+              <select id="patient-gender" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500">
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daftar Gejala & Pilihan Tingkat Keyakinan -->
+        <div id="diagnostic-controls" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-clinical-100 dark:bg-clinical-900 text-clinical-700 dark:text-clinical-300 text-xs font-bold flex items-center justify-center">B</span>
+                <span>Kuesioner Gejala Klinis & Tingkat Keyakinan</span>
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Pilih tingkat keyakinan kondisi yang dialami pasien pada setiap gejala di bawah ini.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="fillJournalDemo()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                <span>Isi Contoh Kasus Jurnal</span>
+              </button>
+              <button onclick="resetDiagnosis()" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-all">
+                Kosongkan
+              </button>
+            </div>
+          </div>
+
+          <!-- Symptom List Rows -->
+          <div id="symptom-form-list" class="divide-y divide-slate-200 dark:divide-slate-800"></div>
+
+          <!-- Action Footer -->
+          <div class="p-5 sm:p-6 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              *Perhitungan juga diperbarui secara otomatis saat pilihan diubah atau klik tombol di samping.
+            </p>
+            <button onclick="runDiagnosis(true)" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-dengue-600 hover:bg-dengue-500 text-white font-bold text-sm shadow-lg shadow-dengue-600/25 transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              <span>Proses & Hitung Certainty Factor</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- PANEL HASIL & TRANSPARANSI PERHITUNGAN (AUTO A PRESENTATION)   -->
+        <!-- ============================================================== -->
+        <div id="diagnosis-result-panel" class="hidden space-y-6">
+          
+          <!-- Result Summary Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden card-shadow">
+            <div class="p-6 sm:p-8 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-2 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300" id="res-patient-info">Pasien: -</span>
+                  <span id="res-severity-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">-</span>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Hasil Diagnosa: Terindikasi Demam Berdarah Dengue (DBD)
+                </h3>
+                <p id="res-journal-note" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+              </div>
+
+              <!-- Percentage Big Display -->
+              <div class="shrink-0 bg-slate-50 dark:bg-slate-800/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 text-center min-w-[200px]">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Tingkat Keyakinan</span>
+                <span id="res-percentage" class="text-4xl sm:text-5xl font-extrabold text-dengue-600 dark:text-dengue-500 font-mono block my-1">0.0%</span>
+                <span id="res-cf-raw" class="text-xs font-mono text-slate-600 dark:text-slate-300">CF Akhir = 0.0000</span>
+              </div>
+            </div>
+
+            <!-- Visual Progress Gauge -->
+            <div class="px-6 sm:px-8 py-4 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span class="text-emerald-600 dark:text-emerald-400">Ringan (0–59%)</span>
+                <span class="text-amber-600 dark:text-amber-400">Sedang / Cukup Berat (60–79%)</span>
+                <span class="text-dengue-600 dark:text-dengue-500">Berat (80–100%)</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden p-0.5">
+                <div id="res-progress-bar" class="h-full rounded-full transition-all duration-500 bg-dengue-600" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Medical Recommendation / Solusi Medis -->
+            <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              <div class="lg:col-span-2 space-y-2">
+                <h4 class="text-sm font-bold uppercase tracking-wider text-clinical-700 dark:text-clinical-400 flex items-center gap-2">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span>Rekomendasi Penanganan & Solusi Medis</span>
+                </h4>
+                <p id="res-solution-text" class="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 leading-relaxed bg-clinical-50/70 dark:bg-clinical-900/20 p-4 rounded-xl border border-clinical-500/20">
+                  -
+                </p>
+              </div>
+              <div class="flex flex-col gap-2.5 no-print">
+                <button onclick="window.print()" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                  <span>Cetak / Simpan PDF Laporan</span>
+                </button>
+                <button onclick="copyCalculationReport()" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-2 transition-all">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                  <span>Salin Ringkasan Hitungan</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step-by-Step Mathematical Calculation Table -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden card-shadow">
+            <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-base font-bold text-slate-900 dark:text-white">Rincian Langkah Perhitungan Matematis Certainty Factor</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Transparansi proses inferensi sekuensial dari setiap kaidah premis tunggal</p>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer no-print">
+                  <input type="checkbox" id="toggle-zero-rows" checked onchange="runDiagnosis(false)" class="rounded text-clinical-600 focus:ring-clinical-500" />
+                  <span>Tampilkan gejala bernilai 0</span>
+                </label>
+              </div>
+
+              <!-- Formula Reference Box -->
+              <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-700 dark:text-slate-300 grid grid-cols-1 md:grid-cols-3 gap-2">
+                <div><span class="font-bold text-clinical-700 dark:text-clinical-400">1. CF Pakar:</span> MB[H,E] − MD[H,E]</div>
+                <div><span class="font-bold text-clinical-700 dark:text-clinical-400">2. CF Gejala:</span> CF(H,E) = CF_pakar × CF_user</div>
+                <div><span class="font-bold text-dengue-600 dark:text-dengue-400">3. CF Combine (+):</span> CF_old + CF_new × (1 − CF_old)</div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold">
+                    <th class="py-3 px-4">Kode</th>
+                    <th class="py-3 px-4">Nama Gejala</th>
+                    <th class="py-3 px-3 text-right">MB</th>
+                    <th class="py-3 px-3 text-right">MD</th>
+                    <th class="py-3 px-3 text-right">CF Pakar</th>
+                    <th class="py-3 px-3 text-right">CF User</th>
+                    <th class="py-3 px-3 text-right">CF(H,E)</th>
+                    <th class="py-3 px-4">Proses Iterasi CF Combine</th>
+                    <th class="py-3 px-4 text-right">CF Gabungan</th>
+                  </tr>
+                </thead>
+                <tbody id="calculation-steps-body" class="divide-y divide-slate-200 dark:divide-slate-800 font-mono"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SECTION 3: BASIS PENGETAHUAN & ATURAN (KNOWLEDGE BASE)         -->
+      <!-- ============================================================== -->
+      <section id="view-pengetahuan" class="view-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">Basis Pengetahuan & Bobot Pakar (MB / MD)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Representasi pengetahuan pakar dalam kaidah produksi IF-THEN dan nilai faktor kepastian.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="switchDataset('evans')" class="kb-ds-btn px-3 py-1.5 rounded-lg text-xs font-semibold border" data-ds="evans">Evans Fuad dkk.</button>
+              <button onclick="switchDataset('resnawita')" class="kb-ds-btn px-3 py-1.5 rounded-lg text-xs font-semibold border" data-ds="resnawita">Resnawita & Hendrik</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                  <th class="py-3 px-4">No</th>
+                  <th class="py-3 px-4">Kode</th>
+                  <th class="py-3 px-4">Gejala Klinis</th>
+                  <th class="py-3 px-4 text-right font-mono">MB</th>
+                  <th class="py-3 px-4 text-right font-mono">MD</th>
+                  <th class="py-3 px-4 text-right font-mono">CF Pakar (MB−MD)</th>
+                </tr>
+              </thead>
+              <tbody id="kb-table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Kaidah Produksi IF-THEN -->
+        <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+          <h4 class="text-base font-bold text-slate-900 dark:text-white">Representasi Kaidah Produksi (Production Rules)</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Kaidah majemuk dipecah menjadi kaidah premis tunggal agar dapat dihitung menggunakan CF Combine:</p>
+          <div id="rules-preview-box" class="p-4 rounded-xl bg-slate-900 text-emerald-400 font-mono text-xs leading-relaxed overflow-x-auto max-h-64"></div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SECTION 4: TINGKAT KEPARAHAN & SOLUSI                          -->
+      <!-- ============================================================== -->
+      <section id="view-keterangan" class="view-section hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Tabel Klasifikasi Tingkat Keparahan & Solusi Medis</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Mengacu pada Tabel 4.2 Persentasi Nilai Keterangan dalam Jurnal Evans Fuad dkk. (UM Riau).</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+            <!-- K01 Ringan -->
+            <div class="p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">K01 • RINGAN</span>
+                <span class="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400">0% – 59%</span>
+              </div>
+              <h4 class="font-bold text-slate-900 dark:text-white text-base">Indikasi Gejala Awal / Ringan</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <strong>Solusi Medis:</strong> Pemberian obat terhadap pasien yang terkena gejala Demam Berdarah Dengue dengan pemberian terapi simptomatis (penurun panas, istirahat cukup, dan pemantauan cairan tubuh).
+              </p>
+            </div>
+
+            <!-- K02 Sedang -->
+            <div class="p-5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold">K02 • SEDANG</span>
+                <span class="font-mono font-bold text-sm text-amber-700 dark:text-amber-400">60% – 79%</span>
+              </div>
+              <h4 class="font-bold text-slate-900 dark:text-white text-base">Indikasi DBD Tingkat Sedang</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <strong>Solusi Medis:</strong> Merawat inap pasien yang menderita gejala Demam Berdarah Dengue, memberikan cairan infus intravena, pemantauan trombosit/hematokrit berkala, dan terapi pendukung sesuai indikasi dokter.
+              </p>
+            </div>
+
+            <!-- K03 Berat -->
+            <div class="p-5 rounded-2xl border border-dengue-200 dark:border-dengue-800/60 bg-dengue-50/40 dark:bg-rose-950/20 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-dengue-600 text-white text-xs font-bold">K03 • BERAT</span>
+                <span class="font-mono font-bold text-sm text-dengue-700 dark:text-dengue-400">80% – 100%</span>
+              </div>
+              <h4 class="font-bold text-slate-900 dark:text-white text-base">Indikasi DBD Berat / Darurat</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <strong>Solusi Medis:</strong> Langsung merujuk pasien ke rumah sakit untuk dibawa ke ruangan intensif (ICU), melakukan pemantauan syok hemodinamik ketat, serta tindakan transfusi darah/trombosit bila diperlukan.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Bobot Keyakinan User -->
+        <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <h4 class="text-base font-bold text-slate-900 dark:text-white">Tabel Interpretasi Nilai Keyakinan Pengguna (CF User)</h4>
+          <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-2.5 px-4">No</th>
+                  <th class="py-2.5 px-4">Keterangan / Certainty Term</th>
+                  <th class="py-2.5 px-4 font-mono">Nilai CF User</th>
+                  <th class="py-2.5 px-4">Interpretasi Klinis</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                <tr><td class="py-2.5 px-4">1</td><td class="py-2.5 px-4 font-semibold">Tidak</td><td class="py-2.5 px-4 font-mono">0.0</td><td class="py-2.5 px-4 text-slate-500">Pasien dipastikan tidak mengalami gejala tersebut</td></tr>
+                <tr><td class="py-2.5 px-4">2</td><td class="py-2.5 px-4 font-semibold">Tidak Tahu</td><td class="py-2.5 px-4 font-mono">0.2</td><td class="py-2.5 px-4 text-slate-500">Pasien ragu atau belum melakukan pemeriksaan lab</td></tr>
+                <tr><td class="py-2.5 px-4">3</td><td class="py-2.5 px-4 font-semibold">Sedikit Yakin</td><td class="py-2.5 px-4 font-mono">0.4</td><td class="py-2.5 px-4 text-slate-500">Gejala terasa ringan atau sesekali muncul</td></tr>
+                <tr><td class="py-2.5 px-4">4</td><td class="py-2.5 px-4 font-semibold">Cukup Yakin</td><td class="py-2.5 px-4 font-mono">0.6</td><td class="py-2.5 px-4 text-slate-500">Gejala cukup jelas dirasakan oleh pasien</td></tr>
+                <tr><td class="py-2.5 px-4">5</td><td class="py-2.5 px-4 font-semibold">Yakin</td><td class="py-2.5 px-4 font-mono">0.8</td><td class="py-2.5 px-4 text-slate-500">Gejala dirasakan secara nyata dan konsisten</td></tr>
+                <tr><td class="py-2.5 px-4">6</td><td class="py-2.5 px-4 font-semibold">Sangat Yakin</td><td class="py-2.5 px-4 font-mono">1.0</td><td class="py-2.5 px-4 text-slate-500">Gejala terbukti pasti secara klinis maupun hasil lab</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SECTION 5: EDUKASI DBD & REFERENSI JURNAL                      -->
+      <!-- ============================================================== -->
+      <section id="view-edukasi" class="view-section hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Info Penyakit & Fase DBD -->
+          <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+            <span class="px-2.5 py-1 rounded-md bg-dengue-100 dark:bg-dengue-500/20 text-dengue-700 dark:text-dengue-400 text-xs font-bold">Informasi Medis</span>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Mengenal Demam Berdarah Dengue (DBD)</h3>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Demam Berdarah Dengue (DBD) adalah penyakit infeksi akut yang disebabkan oleh virus Dengue (serotipe DEN-1 hingga DEN-4) yang ditularkan melalui gigitan nyamuk <em>Aedes aegypti</em> dan <em>Aedes albopictus</em>.
+            </p>
+            <div class="space-y-2.5 pt-2">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                <h4 class="text-xs font-bold text-slate-900 dark:text-white">1. Fase Demam (Hari ke 1–3)</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Demam tinggi mendadak ≥39°C, nyeri kepala, nyeri belakang bola mata, nyeri otot & sendi, serta mual.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50">
+                <h4 class="text-xs font-bold text-dengue-700 dark:text-dengue-400">2. Fase Kritis (Hari ke 4–6)</h4>
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">Suhu tubuh turun seolah sembuh, namun terjadi penurunan trombosit drastis, kebocoran plasma, dan risiko perdarahan atau Dengue Shock Syndrome (DSS).</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                <h4 class="text-xs font-bold text-slate-900 dark:text-white">3. Fase Pemulihan (Hari ke 6–7+)</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Nafsu makan kembali membaik, keadaan umum stabil, dan kadar trombosit mulai meningkat normal.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pencegahan 3M Plus & Referensi Jurnal -->
+          <div class="space-y-6">
+            <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+              <span class="px-2.5 py-1 rounded-md bg-clinical-100 dark:bg-clinical-900 text-clinical-700 dark:text-clinical-300 text-xs font-bold">Pencegahan PSN</span>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">Pemberantasan Sarang Nyamuk (3M Plus)</h3>
+              <ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-2 list-disc pl-5">
+                <li><strong>Menguras:</strong> Membersihkan tempat penampungan air seperti bak mandi dan kendi secara rutin tiap minggu.</li>
+                <li><strong>Menutup:</strong> Menutup rapat-rapat seluruh tempat penampungan air rumah tangga.</li>
+                <li><strong>Memanfaatkan Kembali:</strong> Mendaur ulang barang bekas yang berpotensi menjadi tempat genangan air hujan.</li>
+                <li><strong>Plus:</strong> Menaburkan bubuk larvasida, menggunakan kelambu/obat anti nyamuk, dan memelihara ikan pemakan jentik.</li>
+              </ul>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Referensi Jurnal Ilmiah Acuan</h3>
+              <div class="space-y-3 text-xs text-slate-600 dark:text-slate-300">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <p class="font-bold text-slate-900 dark:text-white">1. Evans Fuad, Febby Apri Wenando, M Rey Vannada</p>
+                  <p class="mt-0.5 italic">"Sistem Pakar Diagnosa Penyakit Demam Berdarah Dengue Secara Dini Menggunakan Metode Certainty Factor"</p>
+                  <p class="text-slate-500 mt-1">Jurnal Sistem & Teknologi Informasi Komunikasi, Vol. 6 No. 1, Universitas Muhammadiyah Riau.</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <p class="font-bold text-slate-900 dark:text-white">2. Resnawita, Billy Hendrik (2023)</p>
+                  <p class="mt-0.5 italic">"Sistem Pakar Mendiagnosa Penyakit Demam Berdarah Menggunakan Metode Certainty Factor"</p>
+                  <p class="text-slate-500 mt-1">JISED: Journal of Information System and Education Development, Vol. 1 No. 3, pp. 26–30.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================== -->
+      <!-- SECTION 6: MODE ADMIN / PAKAR (SIMULASI CRUD KNOWLEDGE BASE)   -->
+      <!-- ============================================================== -->
+      <section id="view-admin" class="view-section hidden space-y-6">
+        
+        <!-- Login Card (Jika belum login) -->
+        <div id="admin-login-box" class="max-w-md mx-auto bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+          <div class="text-center space-y-1.5">
+            <div class="w-12 h-12 rounded-2xl bg-clinical-100 dark:bg-clinical-900 text-clinical-700 dark:text-clinical-300 flex items-center justify-center mx-auto mb-2">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Login Administrator / Pakar</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Masuk untuk mengelola data gejala dan bobot MB/MD pada basis pengetahuan.</p>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Username</label>
+              <input type="text" id="admin-user" value="admin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Password</label>
+              <input type="password" id="admin-pass" value="admin123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+            </div>
+            <button onclick="loginAdmin()" class="w-full py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-semibold text-sm transition-all">
+              Masuk ke Panel Pakar
+            </button>
+          </div>
+          <p class="text-[11px] text-center text-slate-400">Kredensial demo otomatis terisi: <code>admin</code> / <code>admin123</code></p>
+        </div>
+
+        <!-- Admin Dashboard (Setelah login) -->
+        <div id="admin-panel-box" class="hidden space-y-6">
+          <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-bold text-clinical-600 dark:text-clinical-400">SESI PAKAR AKTIF</span>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">Manajemen Basis Pengetahuan & Bobot CF</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Perubahan bobot MB/MD atau penambahan gejala baru langsung diterapkan ke form diagnosa pasien.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="resetDatasetDefault()" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">
+                Reset Data Awal
+              </button>
+              <button onclick="logoutAdmin()" class="px-3.5 py-2 rounded-xl bg-dengue-600 hover:bg-dengue-500 text-white text-xs font-semibold">
+                Logout
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Tambah Gejala Baru -->
+          <div class="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">Tambah Gejala Baru ke Dataset Aktif</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold mb-1">Kode</label>
+                <input type="text" id="new-sym-code" placeholder="GJ18" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-xs font-semibold mb-1">Nama Gejala / Pertanyaan</label>
+                <input type="text" id="new-sym-name" placeholder="Contoh: Nyeri tenggorokan saat menelan" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold mb-1">Nilai MB (0-1)</label>
+                <input type="number" id="new-sym-mb" value="0.6" step="0.1" min="0" max="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold mb-1">Nilai MD (0-1)</label>
+                <input type="number" id="new-sym-md" value="0.0" step="0.1" min="0" max="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-1">
+                <button onclick="addSymptom()" class="w-full py-2 px-3 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white text-xs font-bold">
+                  + Tambah
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Edit Bobot MB/MD -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                    <th class="py-3 px-4">Kode</th>
+                    <th class="py-3 px-4">Nama Gejala</th>
+                    <th class="py-3 px-3 w-24">MB</th>
+                    <th class="py-3 px-3 w-24">MD</th>
+                    <th class="py-3 px-3 text-right">CF Pakar</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- JAVASCRIPT LOGIC: DATASET, CERTAINTY FACTOR ENGINE, & UI STATE     -->
+  <!-- ================================================================== -->
+  <script>
+    // 1. Opsi Tingkat Keyakinan User sesuai Tabel 1 & Tabel 2.1 kedua jurnal
+    const USER_CONFIDENCE_OPTIONS = [
+      { label: "Tidak (0.0)", value: 0.0 },
+      { label: "Tidak Tahu (0.2)", value: 0.2 },
+      { label: "Sedikit Yakin (0.4)", value: 0.4 },
+      { label: "Cukup Yakin (0.6)", value: 0.6 },
+      { label: "Yakin (0.8)", value: 0.8 },
+      { label: "Sangat Yakin (1.0)", value: 1.0 }
+    ];
+
+    // 2. Data Awal Kedua Jurnal (Deep-cloned saat inisialisasi agar bisa di-reset)
+    const INITIAL_DATASETS = {
+      evans: {
+        id: 'evans',
+        shortName: 'Jurnal Evans Fuad dkk.',
+        fullName: 'Jurnal Evans Fuad dkk. (UM Riau — 17 Gejala)',
+        demoNote: 'Studi Kasus Jurnal Evans Fuad dkk. (Hal. 6): Memilih 7 gejala (Demam ≥39°=0.8, Nyeri kepala=0.4, Mual/muntah=0.6, Bintik merah=0.6, Nyeri perut=0.4, Nyeri otot & tulang=0.8, Leukosit ≤5000=0.4) menghasilkan CF Akhir = 0.8732 (87.3% — Kategori Berat).',
+        symptoms: [
+          { code: 'GJ01', name: 'Demam tinggi >= 39°C', mb: 0.6, md: 0.0, demoUser: 0.8 },
+          { code: 'GJ02', name: 'Adanya pendarahan spontan (mimisan, gusi berdarah, BAB berdarah)', mb: 0.8, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ03', name: 'Nyeri belakang bola mata', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ04', name: 'Nyeri kepala', mb: 0.4, md: 0.0, demoUser: 0.4 },
+          { code: 'GJ05', name: 'Nyeri otot & tulang', mb: 0.4, md: 0.0, demoUser: 0.8 },
+          { code: 'GJ06', name: 'Kulit berbintik-bintik merah', mb: 0.4, md: 0.0, demoUser: 0.6 },
+          { code: 'GJ07', name: 'Leukopenia (Lekosit <= 5000 /mm³)', mb: 0.6, md: 0.0, demoUser: 0.4 },
+          { code: 'GJ08', name: 'Peningkatan Hematokrit 5–10%', mb: 0.8, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ09', name: 'Mual dan muntah', mb: 0.2, md: 0.0, demoUser: 0.6 },
+          { code: 'GJ10', name: 'Trombosit < 100.000 /mm³', mb: 0.8, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ11', name: 'Nyeri perut', mb: 0.4, md: 0.0, demoUser: 0.4 },
+          { code: 'GJ12', name: 'Merasa selalu kelelahan', mb: 0.2, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ13', name: 'Sesak napas atau pola napas tidak teratur', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ14', name: 'Buang air kecil menurun dan jumlah urine sedikit', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ15', name: 'Mulut kering', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ16', name: 'Kulit basah dan kering', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'GJ17', name: 'Denyut nadi melemah', mb: 0.4, md: 0.0, demoUser: 0.0 }
+        ]
+      },
+      resnawita: {
+        id: 'resnawita',
+        shortName: 'Jurnal Resnawita & Hendrik',
+        fullName: 'Jurnal Resnawita & Hendrik (2023 — 16 Gejala)',
+        demoNote: 'Studi Kasus Jurnal Resnawita & Hendrik (2023, Hal. 28–29): Pada jurnal tertulis 94% karena pembulatan 2 desimal di setiap iterasi; perhitungan presisi floating-point menghasilkan ~92.0% (CF = 0.9200).',
+        symptoms: [
+          { code: 'G01', name: 'Nyeri seluruh tubuh', mb: 1.0, md: 0.0, demoUser: 0.4 },
+          { code: 'G02', name: 'Nyeri sendi', mb: 1.0, md: 0.0, demoUser: 0.0 },
+          { code: 'G03', name: 'Nyeri otot', mb: 0.8, md: 0.0, demoUser: 0.0 },
+          { code: 'G04', name: 'Nyeri perut', mb: 0.6, md: 0.0, demoUser: 0.2 },
+          { code: 'G05', name: 'Demam', mb: 1.0, md: 0.0, demoUser: 0.6 },
+          { code: 'G06', name: 'Bintik merah pada kulit', mb: 0.6, md: 0.0, demoUser: 0.4 },
+          { code: 'G07', name: 'Sakit kepala', mb: 0.4, md: 0.0, demoUser: 0.4 },
+          { code: 'G08', name: 'Konstipasi', mb: 0.0, md: 0.4, demoUser: 0.0 },
+          { code: 'G09', name: 'Mual', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'G10', name: 'Muntah', mb: 0.4, md: 0.0, demoUser: 0.0 },
+          { code: 'G11', name: 'Nafsu makan berkurang', mb: 1.0, md: 0.0, demoUser: 0.4 },
+          { code: 'G12', name: 'Denyut nadi cepat dan lemah', mb: 0.8, md: 0.0, demoUser: 0.4 },
+          { code: 'G13', name: 'Tubuh terasa dingin', mb: 0.6, md: 0.0, demoUser: 0.0 },
+          { code: 'G14', name: 'Kesadaran menurun', mb: 0.0, md: 0.0, demoUser: 0.4 },
+          { code: 'G15', name: 'Mengalami pendarahan', mb: 1.0, md: 0.0, demoUser: 0.0 },
+          { code: 'G16', name: 'Dengue shock syndrome', mb: 1.0, md: 0.0, demoUser: 0.2 }
+        ]
+      }
+    };
+
+    // State Aplikasi
+    let datasets = JSON.parse(JSON.stringify(INITIAL_DATASETS));
+    let activeDatasetKey = 'evans';
+    let userSelections = {}; // { [code]: number }
+    let isDemoActive = false;
+    let isAdminLoggedIn = false;
+    let lastReportSummary = '';
+
+    // Helper: Mendapatkan dataset aktif
+    function getActiveDataset() {
+      return datasets[activeDatasetKey];
+    }
+
+    // Helper: Toast Notification (Pengganti alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        danger: 'bg-dengue-600 text-white border-dengue-500'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-medium flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Navigasi Antar Halaman / Section
+    const PAGE_META = {
+      beranda: { title: 'Beranda & Alur Sistem', subtitle: 'Sistem Pakar Diagnosa Penyakit Demam Berdarah Dengue (DBD)' },
+      diagnosa: { title: 'Diagnosa Pasien', subtitle: 'Input gejala klinis dan lihat proses hitungan Certainty Factor secara transparan' },
+      pengetahuan: { title: 'Basis Pengetahuan & Aturan', subtitle: 'Tabel pembobotan pakar (MB, MD, CF Pakar) dan kaidah produksi IF-THEN' },
+      keterangan: { title: 'Tingkat Keparahan & Solusi', subtitle: 'Klasifikasi persentase kepastian DBD dan tindakan medis yang disarankan' },
+      edukasi: { title: 'Edukasi & Referensi Jurnal', subtitle: 'Informasi klinis fase DBD, pencegahan 3M Plus, dan sumber jurnal' },
+      admin: { title: 'Mode Admin / Pakar', subtitle: 'Kelola basis pengetahuan, tambah gejala, dan sesuaikan nilai bobot MB/MD' }
+    };
+
+    function navigate(viewId) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`view-${viewId}`);
+      if (target) target.classList.remove('hidden');
+
+      // Update active nav styling
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === viewId;
+        if (isActive) {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-clinical-50 dark:bg-clinical-900/40 text-clinical-700 dark:text-clinical-300 border border-clinical-500/25 shadow-2xs transition-all';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-all';
+        }
+      });
+
+      // Update Header Title
+      if (PAGE_META[viewId]) {
+        document.getElementById('page-title').textContent = PAGE_META[viewId].title;
+        document.getElementById('page-subtitle').textContent = PAGE_META[viewId].subtitle;
+      }
+
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleSidebar();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    // Ganti Dataset (Jurnal Evans Fuad dkk. vs Resnawita & Hendrik)
+    function switchDataset(key) {
+      activeDatasetKey = key;
+      isDemoActive = false;
+      userSelections = {};
+      const ds = getActiveDataset();
+
+      // Update Header & Beranda Stats
+      document.getElementById('header-dataset-label').textContent = `Dataset: ${ds.shortName} (${ds.symptoms.length} Gejala)`;
+      document.getElementById('stat-symptom-count').textContent = `${ds.symptoms.length} Gejala`;
+      document.getElementById('stat-dataset-name').textContent = ds.shortName;
+
+      // Update Dataset Switcher Buttons
+      ['evans', 'resnawita'].forEach(k => {
+        const btn = document.getElementById(`btn-ds-${k}`);
+        if (btn) {
+          btn.className = k === key
+            ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-clinical-600 text-white border border-clinical-600 shadow-xs transition-all'
+            : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all';
+        }
+      });
+
+      document.querySelectorAll('.kb-ds-btn').forEach(btn => {
+        const isCurrent = btn.dataset.ds === key;
+        btn.className = isCurrent
+          ? 'kb-ds-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-clinical-600 text-white border border-clinical-600'
+          : 'kb-ds-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700';
+      });
+
+      renderAllViews();
+      document.getElementById('diagnosis-result-panel').classList.add('hidden');
+      showToast(`Beralih ke basis pengetahuan: ${ds.shortName}`, 'info');
+    }
+
+    // Render Semua Komponen Dinamis
+    function renderAllViews() {
+      renderSymptomForm();
+      renderKnowledgeBaseTable();
+      renderAdminTable();
+    }
+
+    // Render Form Gejala Diagnosa
+    function renderSymptomForm() {
+      const ds = getActiveDataset();
+      const container = document.getElementById('symptom-form-list');
+      container.innerHTML = ds.symptoms.map((sym, idx) => {
+        const cfPakar = +(sym.mb - sym.md).toFixed(2);
+        const currentVal = userSelections[sym.code] !== undefined ? userSelections[sym.code] : 0;
+        const isSelected = currentVal > 0;
+        return `
+          <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${isSelected ? 'bg-clinical-50/50 dark:bg-clinical-900/15' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/30'}">
+            <div class="flex items-start gap-3">
+              <span class="mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold ${isSelected ? 'bg-clinical-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}">
+                ${sym.code}
+              </span>
+              <div>
+                <label for="sel-${sym.code}" class="text-sm font-semibold text-slate-800 dark:text-slate-100 cursor-pointer block">
+                  ${idx + 1}. Apakah pasien mengalami ${sym.name.toLowerCase()}?
+                </label>
+                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Bobot Pakar: MB = ${sym.mb.toFixed(1)}, MD = ${sym.md.toFixed(1)} → CF Pakar = ${cfPakar.toFixed(1)}
+                </span>
+              </div>
+            </div>
+            <div class="sm:w-56 shrink-0">
+              <select id="sel-${sym.code}" onchange="handleSymptomChange('${sym.code}', this.value)"
+                class="w-full px-3 py-2 rounded-xl border text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-clinical-500 ${
+                  isSelected
+                    ? 'border-clinical-500 bg-white dark:bg-slate-800 text-clinical-700 dark:text-clinical-300'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }">
+                ${USER_CONFIDENCE_OPTIONS.map(opt => `
+                  <option value="${opt.value}" ${Number(currentVal) === opt.value ? 'selected' : ''}>${opt.label}</option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleSymptomChange(code, val) {
+      userSelections[code] = parseFloat(val);
+      isDemoActive = false;
+      renderSymptomForm();
+      // Jika panel hasil sudah terbuka, perbarui otomatis secara real-time
+      if (!document.getElementById('diagnosis-result-panel').classList.contains('hidden')) {
+        runDiagnosis(false);
+      }
+    }
+
+    // Isi Contoh Kasus dari Jurnal
+    function fillJournalDemo() {
+      const ds = getActiveDataset();
+      userSelections = {};
+      ds.symptoms.forEach(sym => {
+        userSelections[sym.code] = sym.demoUser || 0;
+      });
+      isDemoActive = true;
+      renderSymptomForm();
+      runDiagnosis(true);
+      showToast(`Contoh kasus ${ds.shortName} berhasil dimuat!`, 'success');
+    }
+
+    // Kosongkan Form
+    function resetDiagnosis() {
+      userSelections = {};
+      isDemoActive = false;
+      renderSymptomForm();
+      document.getElementById('diagnosis-result-panel').classList.add('hidden');
+      showToast('Pilihan gejala telah dikosongkan.', 'info');
+    }
+
+    // ==================================================================
+    // MESIN INFERENSI CERTAINTY FACTOR (CF)
+    // ==================================================================
+    function combineCF(cfOld, cfNew) {
+      if (cfOld >= 0 && cfNew >= 0) {
+        return cfOld + cfNew * (1 - cfOld);
+      } else if (cfOld <= 0 && cfNew <= 0) {
+        return cfOld + cfNew * (1 + cfOld);
+      } else {
+        const denom = 1 - Math.min(Math.abs(cfOld), Math.abs(cfNew));
+        return denom === 0 ? 0 : (cfOld + cfNew) / denom;
+      }
+    }
+
+    function getSeverityClassification(percentage) {
+      if (percentage < 60) {
+        return {
+          code: 'K01',
+          label: 'Ringan (0% – 59%)',
+          badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+          barClass: 'bg-emerald-500',
+          solution: 'Pemberian obat terhadap pasien yang terkena gejala Demam Berdarah Dengue dengan pemberian terapi simptomatis (penurun panas, istirahat cukup, konsumsi cairan/elektrolit yang cukup, dan observasi suhu tubuh).'
+        };
+      } else if (percentage < 80) {
+        return {
+          code: 'K02',
+          label: 'Sedang / Cukup Berat (60% – 79%)',
+          badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+          barClass: 'bg-amber-500',
+          solution: 'Merawat inap pasien yang menderita gejala Demam Berdarah Dengue, memberikan cairan infus intravena, pemantauan ketat kadar trombosit serta hematokrit, dan pemberian terapi medis sesuai anjuran dokter.'
+        };
+      } else {
+        return {
+          code: 'K03',
+          label: 'Berat (80% – 100%)',
+          badgeClass: 'bg-dengue-100 text-dengue-800 dark:bg-dengue-500/20 dark:text-dengue-300',
+          barClass: 'bg-dengue-600',
+          solution: 'Langsung merujuk pasien ke rumah sakit untuk dibawa ke ruangan intensif (ICU), melakukan penanganan darurat syok/perdarahan, serta melakukan transfusi darah/trombosit bila diperlukan.'
+        };
+      }
+    }
+
+    function runDiagnosis(shouldScroll = true) {
+      const ds = getActiveDataset();
+      const showZero = document.getElementById('toggle-zero-rows').checked;
+
+      let cfRunning = 0;
+      let hasPositiveSelection = false;
+      let activeRuleCount = 0;
+      const steps = [];
+
+      ds.symptoms.forEach((sym) => {
+        const cfPakar = +(sym.mb - sym.md).toFixed(4);
+        const cfUser = userSelections[sym.code] !== undefined ? userSelections[sym.code] : 0;
+        if (cfUser > 0) hasPositiveSelection = true;
+
+        const cfHE = +(cfPakar * cfUser).toFixed(4);
+        let formulaText = '';
+        let cfBefore = cfRunning;
+
+        if (cfHE === 0) {
+          formulaText = 'CF(H,E) = 0 → Nilai CF tetap';
+        } else {
+          activeRuleCount++;
+          if (activeRuleCount === 1) {
+            cfRunning = cfHE;
+            formulaText = `Inisialisasi Rule #1 = ${cfHE.toFixed(4)}`;
+          } else {
+            cfRunning = combineCF(cfBefore, cfHE);
+            if (cfBefore >= 0 && cfHE >= 0) {
+              formulaText = `${cfBefore.toFixed(4)} + ${cfHE.toFixed(4)} × (1 − ${cfBefore.toFixed(4)})`;
+            } else {
+              formulaText = `(${cfBefore.toFixed(4)} + ${cfHE.toFixed(4)}) / (1 − min(|${cfBefore.toFixed(4)}|, |${cfHE.toFixed(4)}|))`;
+            }
+          }
+        }
+
+        steps.push({
+          code: sym.code,
+          name: sym.name,
+          mb: sym.mb,
+          md: sym.md,
+          cfPakar,
+          cfUser,
+          cfHE,
+          formulaText,
+          cfAfter: cfRunning
+        });
+      });
+
+      if (!hasPositiveSelection) {
+        showToast('Pilih minimal satu gejala (nilai > 0) untuk melakukan diagnosa!', 'warning');
+        return;
+      }
+
+      const finalCF = Math.max(0, cfRunning);
+      const percentage = finalCF * 100;
+      const severity = getSeverityClassification(percentage);
+
+      // Update Patient & Result UI
+      const pName = document.getElementById('patient-name').value.trim() || 'Anonim';
+      const pAge = document.getElementById('patient-age').value.trim() || '-';
+      const pGender = document.getElementById('patient-gender').value;
+
+      document.getElementById('res-patient-info').textContent = `Pasien: ${pName} (${pAge} Thn, ${pGender})`;
+      document.getElementById('print-date').textContent = new Date().toLocaleString('id-ID');
+
+      const badge = document.getElementById('res-severity-badge');
+      badge.textContent = `${severity.code} • Tingkat ${severity.label}`;
+      badge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${severity.badgeClass}`;
+
+      document.getElementById('res-percentage').textContent = `${percentage.toFixed(2)}%`;
+      document.getElementById('res-cf-raw').textContent = `CF Akhir = ${finalCF.toFixed(4)}`;
+
+      const bar = document.getElementById('res-progress-bar');
+      bar.style.width = `${Math.min(100, percentage).toFixed(1)}%`;
+      bar.className = `h-full rounded-full transition-all duration-500 ${severity.barClass}`;
+
+      document.getElementById('res-solution-text').textContent = severity.solution;
+      document.getElementById('res-journal-note').textContent = isDemoActive
+        ? ds.demoNote
+        : `Basis Pengetahuan: ${ds.fullName}. Dihitung secara sekuensial dari ${activeRuleCount} gejala aktif yang dipilih pasien.`;
+
+      // Render Table Rows
+      const tbody = document.getElementById('calculation-steps-body');
+      const filteredSteps = showZero ? steps : steps.filter(s => s.cfUser > 0);
+      tbody.innerHTML = filteredSteps.map(s => {
+        const isZero = s.cfHE === 0;
+        return `
+          <tr class="${isZero ? 'text-slate-400 dark:text-slate-500 bg-slate-50/40 dark:bg-slate-900/40' : 'bg-white dark:bg-slate-900 font-medium'}">
+            <td class="py-2.5 px-4 font-bold">${s.code}</td>
+            <td class="py-2.5 px-4 font-sans">${s.name}</td>
+            <td class="py-2.5 px-3 text-right">${s.mb.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-right">${s.md.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-right">${s.cfPakar.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-right ${s.cfUser > 0 ? 'text-clinical-700 dark:text-clinical-400 font-bold' : ''}">${s.cfUser.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-right ${!isZero ? 'text-dengue-600 dark:text-dengue-400 font-bold' : ''}">${s.cfHE.toFixed(4)}</td>
+            <td class="py-2.5 px-4 text-[11px]">${s.formulaText}</td>
+            <td class="py-2.5 px-4 text-right font-bold ${!isZero ? 'text-slate-900 dark:text-white' : ''}">${s.cfAfter.toFixed(4)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Simpan ringkasan teks untuk fitur copy clipboard
+      lastReportSummary = [
+        `HASIL DIAGNOSA SISTEM PAKAR DBD (CERTAINTY FACTOR)`,
+        `Pasien: ${pName} (${pAge} Thn, ${pGender})`,
+        `Dataset: ${ds.fullName}`,
+        `CF Akhir: ${finalCF.toFixed(4)} (${percentage.toFixed(2)}%)`,
+        `Tingkat Keparahan: ${severity.label}`,
+        `Solusi Medis: ${severity.solution}`
+      ].join('\n');
+
+      const panel = document.getElementById('diagnosis-result-panel');
+      panel.classList.remove('hidden');
+      if (shouldScroll) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    // Salin Ringkasan ke Clipboard menggunakan execCommand (aman untuk iframe)
+    function copyCalculationReport() {
+      if (!lastReportSummary) return;
+      const textarea = document.createElement('textarea');
+      textarea.value = lastReportSummary;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ringkasan hasil diagnosa berhasil disalin ke clipboard!', 'success');
+      } catch (err) {
+        showToast('Gagal menyalin teks.', 'danger');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Render Tabel Basis Pengetahuan & Aturan IF-THEN
+    function renderKnowledgeBaseTable() {
+      const ds = getActiveDataset();
+      const tbody = document.getElementById('kb-table-body');
+      tbody.innerHTML = ds.symptoms.map((sym, idx) => {
+        const cfPakar = (sym.mb - sym.md).toFixed(2);
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="py-2.5 px-4 text-slate-500">${idx + 1}</td>
+            <td class="py-2.5 px-4 font-mono font-bold text-clinical-700 dark:text-clinical-400">${sym.code}</td>
+            <td class="py-2.5 px-4 font-medium">${sym.name}</td>
+            <td class="py-2.5 px-4 text-right font-mono">${sym.mb.toFixed(1)}</td>
+            <td class="py-2.5 px-4 text-right font-mono">${sym.md.toFixed(1)}</td>
+            <td class="py-2.5 px-4 text-right font-mono font-bold">${cfPakar}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Render Rules Preview
+      const rulesBox = document.getElementById('rules-preview-box');
+      const ruleLines = ds.symptoms.map((sym, idx) => {
+        const cfPakar = (sym.mb - sym.md).toFixed(2);
+        return `RULE ${String(idx + 1).padStart(2, '0')}: IF [${sym.code}] ${sym.name} THEN Terindikasi DBD (CF_Pakar = ${cfPakar})`;
+      });
+      rulesBox.innerHTML = ruleLines.join('<br>');
+    }
+
+    // ==================================================================
+    // MODE ADMIN / PAKAR (SIMULASI CRUD)
+    // ==================================================================
+    function loginAdmin() {
+      const u = document.getElementById('admin-user').value.trim();
+      const p = document.getElementById('admin-pass').value.trim();
+      if (u === 'admin' && p === 'admin123') {
+        isAdminLoggedIn = true;
+        document.getElementById('admin-login-box').classList.add('hidden');
+        document.getElementById('admin-panel-box').classList.remove('hidden');
+        document.getElementById('admin-badge').className = 'ml-auto w-2 h-2 rounded-full bg-emerald-500';
+        renderAdminTable();
+        showToast('Login berhasil! Selamat datang di Panel Pakar.', 'success');
+      } else {
+        showToast('Username atau password salah! Gunakan admin / admin123.', 'danger');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminLoggedIn = false;
+      document.getElementById('admin-login-box').classList.remove('hidden');
+      document.getElementById('admin-panel-box').classList.add('hidden');
+      document.getElementById('admin-badge').className = 'ml-auto w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600';
+      showToast('Anda telah keluar dari sesi Admin/Pakar.', 'info');
+    }
+
+    function renderAdminTable() {
+      const ds = getActiveDataset();
+      const tbody = document.getElementById('admin-table-body');
+      tbody.innerHTML = ds.symptoms.map((sym, idx) => {
+        const cfPakar = (sym.mb - sym.md).toFixed(2);
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="py-2.5 px-4 font-mono font-bold">${sym.code}</td>
+            <td class="py-2.5 px-4">
+              <input type="text" value="${sym.name}" onchange="updateSymptomField(${idx}, 'name', this.value)"
+                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-xs" />
+            </td>
+            <td class="py-2.5 px-3">
+              <input type="number" step="0.1" min="0" max="1" value="${sym.mb}" onchange="updateSymptomField(${idx}, 'mb', this.value)"
+                class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent font-mono text-xs" />
+            </td>
+            <td class="py-2.5 px-3">
+              <input type="number" step="0.1" min="0" max="1" value="${sym.md}" onchange="updateSymptomField(${idx}, 'md', this.value)"
+                class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent font-mono text-xs" />
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-clinical-700 dark:text-clinical-400">${cfPakar}</td>
+            <td class="py-2.5 px-4 text-right">
+              <button onclick="deleteSymptom(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/40 dark:hover:bg-rose-900/70 text-dengue-700 dark:text-dengue-400 font-semibold text-[11px]">
+                Hapus
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateSymptomField(index, field, value) {
+      const ds = getActiveDataset();
+      if (field === 'mb' || field === 'md') {
+        const num = Math.max(0, Math.min(1, parseFloat(value) || 0));
+        ds.symptoms[index][field] = num;
+      } else {
+        ds.symptoms[index][field] = value.trim() || ds.symptoms[index][field];
+      }
+      renderAllViews();
+      showToast(`Data gejala ${ds.symptoms[index].code} diperbarui!`, 'success');
+    }
+
+    function addSymptom() {
+      const ds = getActiveDataset();
+      const codeInput = document.getElementById('new-sym-code');
+      const nameInput = document.getElementById('new-sym-name');
+      const mbInput = document.getElementById('new-sym-mb');
+      const mdInput = document.getElementById('new-sym-md');
+
+      const code = codeInput.value.trim().toUpperCase() || `G${ds.symptoms.length + 1}`;
+      const name = nameInput.value.trim();
+      const mb = Math.max(0, Math.min(1, parseFloat(mbInput.value) || 0));
+      const md = Math.max(0, Math.min(1, parseFloat(mdInput.value) || 0));
+
+      if (!name) {
+        showToast('Nama gejala tidak boleh kosong!', 'warning');
+        return;
+      }
+
+      ds.symptoms.push({ code, name, mb, md, demoUser: 0 });
+      codeInput.value = '';
+      nameInput.value = '';
+      document.getElementById('stat-symptom-count').textContent = `${ds.symptoms.length} Gejala`;
+      document.getElementById('header-dataset-label').textContent = `Dataset: ${ds.shortName} (${ds.symptoms.length} Gejala)`;
+      renderAllViews();
+      showToast(`Gejala baru (${code}) berhasil ditambahkan ke basis pengetahuan!`, 'success');
+    }
+
+    function deleteSymptom(index) {
+      const ds = getActiveDataset();
+      if (ds.symptoms.length <= 2) {
+        showToast('Minimal harus tersisa 2 gejala dalam basis pengetahuan!', 'warning');
+        return;
+      }
+      const removed = ds.symptoms.splice(index, 1)[0];
+      delete userSelections[removed.code];
+      document.getElementById('stat-symptom-count').textContent = `${ds.symptoms.length} Gejala`;
+      document.getElementById('header-dataset-label').textContent = `Dataset: ${ds.shortName} (${ds.symptoms.length} Gejala)`;
+      renderAllViews();
+      showToast(`Gejala ${removed.code} dihapus.`, 'info');
+    }
+
+    function resetDatasetDefault() {
+      datasets = JSON.parse(JSON.stringify(INITIAL_DATASETS));
+      userSelections = {};
+      const ds = getActiveDataset();
+      document.getElementById('stat-symptom-count').textContent = `${ds.symptoms.length} Gejala`;
+      document.getElementById('header-dataset-label').textContent = `Dataset: ${ds.shortName} (${ds.symptoms.length} Gejala)`;
+      renderAllViews();
+      showToast('Seluruh dataset jurnal berhasil dikembalikan ke pengaturan awal!', 'success');
+    }
+
+    // Inisialisasi Awal Saat Halaman Dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      switchDataset('evans');
+      navigate('beranda');
+    });
+  </script>
+</body>
+</html>
